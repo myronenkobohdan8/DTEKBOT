@@ -91,6 +91,16 @@ def total_hours_text(intervals: list) -> str:
     return f"{r} хв" if r else "0 год"
 
 
+def delta_text(prev: list, new: list) -> str:
+    """Зміна загальної тривалості відключень: '+2 год', '-1 год', '+1 год 30 хв', '-30 хв', '±0 год'."""
+    d = sum(minutes(i) for i in new) - sum(minutes(i) for i in prev)
+    if d == 0:
+        return "±0 год"
+    h, r = divmod(abs(d), 60)
+    body = " ".join(x for x in (f"{h} год" if h else "", f"{r} хв" if r else "") if x)
+    return f"{'+' if d > 0 else '-'}{body}"
+
+
 def pretty(interval: str) -> str:
     return interval.replace("-", "–")
 

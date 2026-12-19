@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 from . import telegram as tg
-from .schedule import (GROUPS, ParseError, day_label_acc, diff_groups, has_any_outage,
+from .schedule import (GROUPS, ParseError, day_label_acc, delta_text, diff_groups, has_any_outage,
                        invert, parse_fact)
 
 STATE_PATH = Path(os.environ.get("STATE_PATH", "state.json"))
@@ -41,17 +41,19 @@ def _iv(iv: str) -> str:
     return iv.replace("-", " – ")
 
 
-def _group_block(g: str, ivs: list) -> str:
-    lines = [f"<b>Черга {g}:</b>"]
+def _group_block(g: str, ivs: list, delta: str = None) -> str:
+    title = f"Черга {g} ({delta})" if delta else f"Черга {g}"
+    lines = [f"<b>{title}:</b>"]
     lines += [f"• {_iv(i)}" for i in ivs] if ivs else ["• відключень немає"]
     return "\n".join(lines)
 
 
-def _groups_text(groups_off: dict, names: list) -> str:
+def _groups_text(groups_off: dict, names: list, deltas: dict = None) -> str:
     """Черги однієї пари (1.1 і 1.2) йдуть підряд, між парами — порожній рядок."""
+    deltas = deltas or {}
     pairs = {}
     for g in names:
-        pairs.setdefault(g.split(".")[0], []).append(_group_block(g, groups_off[g]))
+        pairs.setdefault(g.split(".")[0], []).append(_group_block(g, groups_off[g], deltas.get(g)))
     return "\n\n".join("\n".join(blocks) for blocks in pairs.values())
 
 
@@ -59,7 +61,8 @@ def build_caption(date_iso: str, update: str, groups_off: dict, changes: dict) -
     label = day_label_acc(date_iso)
     if changes:
         head = f"<b>💡 Оновлено графік відключень на {label}</b>\n\n<b>❌ Зміни у періодах вимкнень для наступних черг:</b>\n\n"
-        body = _groups_text(groups_off, [g for g in GROUPS if g in changes])
+        deltas = {g: delta_text(c["prev"], c["new"]) for g, c in changes.items()}
+        body = _groups_text(groups_off, [g for g in GROUPS if g in changes], deltas)
     else:
         head = f"<b>💡 Графік відключень на {label}</b>\n\n<b>❌ Періоди вимкнень:</b>\n\n"
         body = _groups_text(groups_off, GROUPS)
