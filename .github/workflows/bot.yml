@@ -24,21 +24,30 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
 
-      - name: Install Playwright
+      - name: Install dependencies
         if: ${{ !inputs.check }}
+        timeout-minutes: 3
         run: |
-          pip install playwright
-          playwright install --with-deps chromium
+          pip install -r requirements.txt
+          # На runner вже є Google Chrome — використовуємо його, без завантаження браузера
+          if [ -x /usr/bin/google-chrome ]; then
+            echo "CHROME_PATH=/usr/bin/google-chrome" >> "$GITHUB_ENV"
+          else
+            playwright install --with-deps chromium
+          fi
 
       - name: Run bot
+        timeout-minutes: 4
         run: python -m bot.main ${{ inputs.check && '--check' || '' }}
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}

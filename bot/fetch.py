@@ -7,7 +7,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
 
 
-def fetch_html(attempts: int = 3) -> str:
+def fetch_html(attempts: int = 2) -> str:
     last_error = "невідомо"
     with sync_playwright() as p:
         launch_args = {"headless": True}
@@ -20,9 +20,9 @@ def fetch_html(attempts: int = 3) -> str:
                                           viewport={"width": 1400, "height": 900}, user_agent=UA)
                 page = ctx.new_page()
                 try:
-                    resp = page.goto(URL, wait_until="domcontentloaded", timeout=60000)
+                    resp = page.goto(URL, wait_until="domcontentloaded", timeout=40000)
                     status = resp.status if resp else None
-                    for _ in range(8):                      # до ~40 с на антибот-перевірку
+                    for _ in range(6):                      # до ~30 с на антибот-перевірку
                         page.wait_for_timeout(5000)
                         html = page.content()
                         if "DisconSchedule.fact" in html:
