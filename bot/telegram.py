@@ -61,6 +61,22 @@ def send_photo(token, chat_id, jpg: bytes, caption: str) -> int:
     return res["message_id"]
 
 
+def send_album(token, chat_id, jpgs: list, caption: str) -> int:
+    """Кілька фото одним постом (альбом). Підпис — на першому фото. Повертає message_id першого."""
+    if len(jpgs) == 1:
+        return send_photo(token, chat_id, jpgs[0], caption)
+    media, files = [], {}
+    for i, jpg in enumerate(jpgs):
+        item = {"type": "photo", "media": f"attach://p{i}"}
+        if i == 0:
+            item.update({"caption": caption, "parse_mode": "HTML"})
+        media.append(item)
+        files[f"p{i}"] = (f"schedule{i + 1}.jpg", jpg, "image/jpeg")
+    res = call(token, "sendMediaGroup",
+               {"chat_id": chat_id, "media": json.dumps(media, ensure_ascii=False)}, files)
+    return res[0]["message_id"]
+
+
 def edit_photo(token, chat_id, message_id: int, jpg: bytes, caption: str):
     media = json.dumps({"type": "photo", "media": "attach://photo",
                         "caption": caption, "parse_mode": "HTML"}, ensure_ascii=False)

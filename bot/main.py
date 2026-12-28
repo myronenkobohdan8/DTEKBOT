@@ -73,12 +73,15 @@ def plain_len(text: str) -> int:
     return len(re.sub(r"<[^>]+>", "", H.unescape(text)))
 
 
-def publish(token: str, chat: str, jpg: bytes, caption: str) -> int:
-    """Фото з підписом. Якщо підпис довший за ліміт Telegram — фото з заголовком + повний текст відповіддю."""
+def publish(token: str, chat: str, jpgs, caption: str) -> int:
+    """Одне фото або альбом із підписом. Якщо підпис довший за ліміт Telegram —
+    фото з заголовком + повний текст відповіддю."""
+    if isinstance(jpgs, (bytes, bytearray)):
+        jpgs = [jpgs]
     if plain_len(caption) <= CAPTION_LIMIT:
-        return tg.send_photo(token, chat, jpg, caption)
+        return tg.send_album(token, chat, jpgs, caption)
     first_line = caption.split("\n", 1)[0]
-    message_id = tg.send_photo(token, chat, jpg, first_line)
+    message_id = tg.send_album(token, chat, jpgs, first_line)
     tg.send_text(token, chat, caption, reply_to=message_id)
     return message_id
 
@@ -194,21 +197,29 @@ def main(argv=None) -> int:
 
     # 3. Малюємо (на картинці й у тексті — періоди БЕЗ світла)
     off = {d: {g: invert(iv) for g, iv in groups_on.items()} for d, groups_on, _, _ in plan}
-    images = render_many([(d, update, off[d], ch) for d, _, ch, _ in plan])
+    jobs = [(d, update, off[d], ch) for d, _, ch, _ in plan]
+    images = [[j] for j in render_many(jobs)]                  # основна картинка (картки черг)
+    try:                                                       # друга картинка — загальна ситуація
+        from .overview import render_overviews
+        for imgs, extra in zip(images, render_overviews(jobs)):
+            imgs.append(extra)
+    except Exception as e:  # noqa: BLE001  (якщо друга не намалювалась — публікуємо хоча б першу)
+        print(f"Увага: другу картинку не створено ({e}); публікуємо лише першу.")
 
     # 4. Публікуємо: кожна зміна — окремий новий пост
     outdir = Path("out")
     if dry:
         outdir.mkdir(exist_ok=True)
-    for (date_iso, groups_on, changes, _), jpg in zip(plan, images):
+    for (date_iso, groups_on, changes, _), jpgs in zip(plan, images):
         caption = build_caption(date_iso, update, off[date_iso], changes)
         kind = "update" if changes else "new"
         if dry:
-            (outdir / f"{date_iso}_{kind}.jpg").write_bytes(jpg)
+            for n, jpg in enumerate(jpgs, 1):
+                (outdir / f"{date_iso}_{kind}_{n}.jpg").write_bytes(jpg)
             print(f"[dry-run] {date_iso} {kind} (довжина підпису {plain_len(caption)})\n{caption}\n---")
             days_state[date_iso] = {"groups": groups_on, "message_id": 0, "update": update}
             continue
-        message_id = publish(token, chat, jpg, caption)
+        message_id = publish(token, chat, jpgs, caption)
         print(f"Опубліковано {'оновлення' if changes else 'графік'} {date_iso} (message {message_id})")
         days_state[date_iso] = {"groups": groups_on, "message_id": message_id, "update": update}
 

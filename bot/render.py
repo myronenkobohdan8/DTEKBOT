@@ -72,6 +72,7 @@ body{{font-family:'Montserrat','Inter','DejaVu Sans',sans-serif;color:{INK};
 .row.new .t{{text-decoration:underline;text-decoration-thickness:4px;text-decoration-color:{RED};
   text-underline-offset:5px;background:rgba(255,235,31,.75);padding:0 5px;margin:0 -5px;border-radius:5px}}
 .row.none{{font-size:20px;color:#1b7f3b;font-weight:700;justify-content:center;text-align:center}}
+.lnk{{text-align:center;font-size:19px;font-weight:800;color:{BLUE};background:rgba(11,75,174,.09);border-radius:12px;padding:5px 0;margin-top:4px}}
 .footer{{z-index:3;position:absolute;left:34px;right:34px;bottom:22px;display:flex;align-items:center;
   justify-content:space-between;font-size:20px;font-weight:600;color:#3b4656}}
 .footer .ch{{color:{BLUE};font-weight:700}}
@@ -96,6 +97,9 @@ FIT_JS = """() => {
 def build_html(date_iso: str, update: str, groups_off: dict, changes: dict = None) -> str:
     changes = changes or {}
     date_txt, weekday = day_label(date_iso)
+    # посилання на канал — у картці з найменшою кількістю періодів (там знизу є вільне місце)
+    cand = [g for g in GROUPS if g not in changes and groups_off[g]] or list(GROUPS)
+    link_g = min(cand, key=lambda g: len(groups_off[g]))
     cards = []
     for g in GROUPS:
         ivs = groups_off[g]
@@ -112,11 +116,12 @@ def build_html(date_iso: str, update: str, groups_off: dict, changes: dict = Non
         tag = '<div class="tag">ЗМІНЕНО</div>' if g in changes else ""
         cards.append(f'<div class="card{" changed" if g in changes else ""}">{tag}'
                      f'<div class="top"><div class="pill">{g}</div>{hrs}</div>'
-                     f'<div class="list">{rows}</div></div>')
+                     f'<div class="list">{rows}</div>'
+                     + (f'<div class="lnk">{H.escape(CHANNEL_TEXT)}</div>' if g == link_g else "") + '</div>')
 
     badge = '<span class="badge">ОНОВЛЕННЯ</span>' if changes else ""
     legend = ('<div class="legend"><span class="u">Підкреслено</span> — нові години</div>' if changes else "")
-    css = CSS.replace("__BG__", _b64(ASSETS / "background.png", "image/png"))
+    css = CSS.replace("__BG__", _b64(ASSETS / "background_hd.jpg", "image/jpeg"))
     return f"""<!doctype html><html lang="uk"><head><meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap&subset=cyrillic" rel="stylesheet">
@@ -133,8 +138,8 @@ def build_html(date_iso: str, update: str, groups_off: dict, changes: dict = Non
 </body></html>"""
 
 
-def render_many(jobs: list) -> list:
-    """jobs: [(date_iso, update, groups_off, changes)] -> [jpeg bytes]. Один запуск браузера на всі картинки."""
+def render_pages(htmls: list) -> list:
+    """Список готових HTML-сторінок 1080x1080 -> [jpeg bytes]. Один запуск браузера на всі."""
     out = []
     with sync_playwright() as p:
         launch_args = {"headless": True}
@@ -144,11 +149,10 @@ def render_many(jobs: list) -> list:
         try:
             ctx = browser.new_context(viewport={"width": SIZE, "height": SIZE}, device_scale_factor=SCALE,
                                       locale="uk-UA")
-            for date_iso, update, groups_off, changes in jobs:
+            for html in htmls:
                 page = ctx.new_page()
                 try:
-                    page.set_content(build_html(date_iso, update, groups_off, changes),
-                                     wait_until="load", timeout=30000)
+                    page.set_content(html, wait_until="load", timeout=30000)
                 except Exception:  # noqa: BLE001  (наприклад, не завантажився шрифт — малюємо запасним)
                     pass
                 try:
@@ -160,9 +164,14 @@ def render_many(jobs: list) -> list:
                 except Exception:  # noqa: BLE001
                     pass
                 page.wait_for_timeout(300)
-                out.append(page.screenshot(type="jpeg", quality=92,
+                out.append(page.screenshot(type="jpeg", quality=95,
                                            clip={"x": 0, "y": 0, "width": SIZE, "height": SIZE}))
                 page.close()
         finally:
             browser.close()
     return out
+
+
+def render_many(jobs: list) -> list:
+    """jobs: [(date_iso, update, groups_off, changes)] -> [jpeg bytes] (картинки з картками черг)."""
+    return render_pages([build_html(d, u, g, c) for d, u, g, c in jobs])
