@@ -123,8 +123,67 @@ def alert(token, admin_chat, text):
             print("Не вдалося надіслати сповіщення адміну:", e)
 
 
+def _slots_of(ivs):
+    out = set()
+    for iv in ivs:
+        a, b = iv.split("-")
+        out.update(range(_to_slot(a), _to_slot(b)))
+    return out
+
+
+def _to_slot(t: str) -> int:
+    return (int(t[:2]) * 60 + int(t[3:])) // 30
+
+
+def _slots_to_ivs(slots: set) -> list:
+    out, start = [], None
+    for i in range(49):
+        if i in slots and start is None:
+            start = i
+        elif i not in slots and start is not None:
+            f = lambda x: "24:00" if x == 48 else f"{x // 2:02d}:{'30' if x % 2 else '00'}"
+            out.append(f"{f(start)}-{f(i)}")
+            start = None
+    return out
+
+
+def run_test(token: str, chat: str, fixture=None) -> int:
+    """Тест: публікує в ІНШИЙ чат (не в основний канал) два пости — звичайний і «оновлення» (змодельоване).
+    Стан (state.json) не змінюється."""
+    from .fetch import fetch_html
+    from .render import render_many
+    from .overview import render_overviews
+    html = Path(fixture).read_text(encoding="utf-8") if fixture else fetch_html()
+    data = parse_fact(html)
+    days = [d for d in sorted(data["days"]) if has_any_outage(data["days"][d])]
+    if not days:
+        print("Немає відключень у графіку — нічого показувати.")
+        return 0
+    date_iso = days[-1]
+    update = data["update"]
+    cur_on = data["days"][date_iso]
+    # «попередня версія»: у двох чергах перше відключення було на годину коротшим
+    prev_on = {g: list(v) for g, v in cur_on.items()}
+    for g in [g for g in GROUPS if invert(cur_on[g])][:2]:
+        first = invert(cur_on[g])[0]
+        a, b = first.split("-")
+        extra = set(range(_to_slot(a), min(_to_slot(a) + 2, _to_slot(b))))
+        prev_on[g] = _slots_to_ivs(_slots_of(cur_on[g]) | extra)
+    changes = diff_groups(prev_on, cur_on)
+    off = {g: invert(iv) for g, iv in cur_on.items()}
+    jobs = [(date_iso, update, off, {}), (date_iso, update, off, changes)]
+    cards = render_many(jobs)
+    overs = render_overviews(jobs)
+    for (d, u, o, ch), c, ov in zip(jobs, cards, overs):
+        caption = "🧪 <i>ТЕСТ — не реальне оновлення</i>\n" + build_caption(d, u, o, ch)
+        mid = publish(token, chat, [c, ov], caption)
+        print(f"Тестовий пост {'(оновлення)' if ch else '(звичайний)'} надіслано, message {mid}")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--test-chat", help="надіслати 2 тестові пости в цей чат/канал (стан не змінюється)")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--fixture")
     ap.add_argument("--check", action="store_true", help="лише перевірити доступ бота до каналу, нічого не публікувати")
@@ -133,6 +192,12 @@ def main(argv=None) -> int:
 
     token = os.environ.get("BOT_TOKEN")
     chat = os.environ.get("CHANNEL_ID")
+    test_chat = args.test_chat or os.environ.get("TEST_CHAT")
+    if test_chat:
+        if not token:
+            print("Не задано BOT_TOKEN", file=sys.stderr)
+            return 1
+        return run_test(token, test_chat.strip(), args.fixture)
     admin = os.environ.get("ADMIN_CHAT_ID")
     dry = args.dry_run
     if args.check:

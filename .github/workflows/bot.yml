@@ -14,6 +14,11 @@ on:
         type: boolean
         default: false
 
+      test_chat:
+        description: "ТЕСТ: надіслати 2 тестові пости в цей чат/канал (наприклад @my_test_channel), основний канал не чіпати"
+        type: string
+        default: ""
+
 permissions:
   contents: write              # щоб зберігати state.json
 
@@ -54,6 +59,7 @@ jobs:
           CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
           ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
           FORCE: ${{ inputs.force }}
+          TEST_CHAT: ${{ inputs.test_chat }}
 
       - name: Save state
         if: always()
