@@ -197,7 +197,19 @@ def main(argv=None) -> int:
         if not token:
             print("Не задано BOT_TOKEN", file=sys.stderr)
             return 1
-        return run_test(token, test_chat.strip(), args.fixture)
+        test_chat = test_chat.strip()
+        m = re.match(r"(?:https?://)?t\.me/([A-Za-z0-9_]+)/?$", test_chat)
+        if m:
+            test_chat = "@" + m.group(1)
+        elif re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{3,}", test_chat):
+            test_chat = "@" + test_chat
+        print(f"Тестовий чат: {test_chat}")
+        try:
+            return run_test(token, test_chat, args.fixture)
+        except tg.TelegramError as e:
+            print(f"Telegram відхилив запит: {e}. Перевірте, що бот доданий адміном у {test_chat} "
+                  f"і має право публікувати повідомлення.", file=sys.stderr)
+            return 1
     admin = os.environ.get("ADMIN_CHAT_ID")
     dry = args.dry_run
     if args.check:
