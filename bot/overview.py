@@ -62,6 +62,7 @@ EXTRA_CSS = f"""
 .rw{{flex:1;display:grid;grid-template-columns:58px 816px 1fr;align-items:stretch;border-top:1px solid #e3e6ea}}
 .rw.sep{{border-top:2px solid #c5cbd4}}
 .rw.chg .ql,.rw.chg .rt{{background:#FFF6C2}}
+.rw.chg .rt{{font-size:16px;gap:4px}} .rw.chg .dl{{font-size:11px;padding:2px 5px}}
 .ql{{display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#fff}}
 .ql b{{background:{BLUE};padding:1px 9px;border-radius:9px;font-weight:800}}
 .cells{{position:relative;display:grid;grid-template-columns:repeat(24,34px)}}
