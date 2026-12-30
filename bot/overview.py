@@ -137,6 +137,11 @@ def build_overview_html(date_iso: str, update: str, groups_off: dict, changes: d
         dl = ""
         if ch:
             d = delta_text(ch["prev"], ch["new"])
+            mins = sum(_m(i.split("-")[1]) - _m(i.split("-")[0]) for i in ch["new"]) - \
+                sum(_m(i.split("-")[1]) - _m(i.split("-")[0]) for i in ch["prev"])
+            if mins:   # компактно: «-2,5 год», «+1 год»
+                v = abs(mins) / 60
+                d = ("+" if mins > 0 else "-") + (f"{int(v)}" if mins % 60 == 0 else f"{v:.1f}".replace(".", ",")) + " год"
             c2 = "same" if d.startswith("±") else ("up" if d.startswith("+") else "down")
             dl = f'<span class="dl {c2}">{H.escape(d)}</span>'
         dot = f'<span style="color:{RED}">●</span>' if ch else ""
