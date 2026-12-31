@@ -41,6 +41,8 @@ jobs:
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main          # завжди свіжий state.json, а не знімок на момент запуску
 
       - uses: actions/setup-python@v5
         with:
@@ -83,5 +85,5 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "Update state"
             git pull --rebase -q origin main || true
-            git push
+            git push origin HEAD:main
           fi
