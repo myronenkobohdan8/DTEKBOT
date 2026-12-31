@@ -10,7 +10,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 from .schedule import GROUPS, ParseError, invert
-from .tgimage import parse_grid, total_hours
+from .tgimage import parse_grid_matching
 
 try:
     from zoneinfo import ZoneInfo
@@ -73,9 +73,8 @@ def build_data(posts: list, get_photo, today_iso: str) -> dict:
         raise ParseError("У каналі немає постів із графіком на сьогодні чи пізніші дні")
     days, newest = {}, None
     for d, p in sorted(latest.items()):
-        off = parse_grid(get_photo(p["photo"]))
         want = _total_of(p)
-        got = total_hours(off)
+        off, got = parse_grid_matching(get_photo(p["photo"]), want)
         if want is None or abs(want - got) > 0.01:
             raise ParseError(f"Картинка за {d} (пост {p['id']}): сума з картинки {got} год ≠ у тексті {want} год — не публікуємо")
         days[d] = {g: invert(off[g]) for g in GROUPS}        # у стані зберігаємо «світло є»
@@ -113,8 +112,8 @@ def last_change(posts: list, get_photo) -> dict:
     prev_p = max(older, key=lambda p: p["id"])
     on = {}
     for key, p in (("prev", prev_p), ("new", new_p)):
-        off = parse_grid(get_photo(p["photo"]))
-        want, got = _total_of(p), total_hours(off)
+        want = _total_of(p)
+        off, got = parse_grid_matching(get_photo(p["photo"]), want)
         if want is None or abs(want - got) > 0.01:
             raise ParseError(f"Пост {p['id']}: сума з картинки {got} год ≠ у тексті {want} год")
         on[key] = {g: invert(off[g]) for g in GROUPS}

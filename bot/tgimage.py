@@ -35,10 +35,10 @@ def _patch(img, x, y, k=3):
     return tuple(sorted(v[i] for v in vals)[len(vals) // 2] for i in range(3))
 
 
-def parse_grid(data: bytes) -> dict:
+def parse_grid(data: bytes, x1: float = X1) -> dict:
     img = Image.open(io.BytesIO(data)).convert("RGB")
     s = img.width / REF_W
-    cw = (X1 - X0) / 24
+    cw = (x1 - X0) / 24
     slots = {}
     for ri, g in enumerate(GROUPS):
         yc = (Y_FIRST + Y_STEP * ri) * s
@@ -71,3 +71,21 @@ def total_hours(groups_off: dict) -> float:
     def m(t):
         return int(t[:2]) * 60 + int(t[3:])
     return sum(m(b) - m(a) for ivs in groups_off.values() for a, b in (x.split("-") for x in ivs)) / 60
+
+
+# Два макети картинки каналу: з колонкою «±» справа (пост-оновлення) і без неї (перша публікація дня) —
+# у другому сітка ширша. Беремо той, для якого сума годин збігається з текстом поста.
+X1_LAYOUTS = (2154.0, 2278.0)
+
+
+def parse_grid_matching(data: bytes, want_total: float | None):
+    """Повертає (періоди_без_світла, сума_годин). Якщо want_total не збігся в жодному макеті — перший результат."""
+    first = None
+    for x1 in X1_LAYOUTS:
+        off = parse_grid(data, x1)
+        got = total_hours(off)
+        if first is None:
+            first = (off, got)
+        if want_total is not None and abs(got - want_total) < 0.01:
+            return off, got
+    return first
