@@ -16,9 +16,11 @@ ROW_COUNT = 12
 
 def _is_off(px) -> bool:
     r, g, b = px[:3]
+    if r > 170 and g < 120 and b < 120:      # червона рамка «додано відключення»
+        return True
     bright = (r + g + b) / 3
     spread = max(r, g, b) - min(r, g, b)
-    return bright < 232 and spread < 14      # сірий; білий, зелена заливка, жовтий — «світло є»
+    return bright < 232 and spread < 24      # сірий; білий, зелена заливка, жовтий — «світло є»
 
 
 def _patch(img, x, y, k=3):
