@@ -228,6 +228,18 @@ def main(argv=None) -> int:
     token = os.environ.get("BOT_TOKEN")
     chat = os.environ.get("CHANNEL_ID")
     test_chat = args.test_chat or os.environ.get("TEST_CHAT")
+    if os.environ.get("TEST_ADMIN", "").lower() == "true":
+        adm = os.environ.get("ADMIN_CHAT_ID")
+        if not (token and adm):
+            print("ADMIN_CHAT_ID або BOT_TOKEN не задано", file=sys.stderr)
+            return 1
+        try:
+            tg.send_text(token, adm, "✅ Сповіщення від бота графіка працюють. Сюди приходитимуть повідомлення про збої.")
+        except tg.TelegramError as e:
+            print(f"Telegram відхилив: {e}. Натисніть Start у боті з цього акаунта і перевірте ID.", file=sys.stderr)
+            return 1
+        print("Тестове сповіщення надіслано адміну")
+        return 0
     if test_chat:
         if not token:
             print("Не задано BOT_TOKEN", file=sys.stderr)
