@@ -19,6 +19,11 @@ on:
         type: string
         default: ""
 
+      test_real:
+        description: "ТЕСТ (разом з test_chat): надіслати останню реальну зміну графіка з каналу-джерела"
+        type: boolean
+        default: false
+
 permissions:
   contents: write              # щоб зберігати state.json
 
@@ -62,6 +67,7 @@ jobs:
           # Джерело даних: telegram (канал), dtek (сайт ДТЕК) або auto (спершу ДТЕК, якщо недоступний — канал)
           SOURCE: telegram
           TEST_CHAT: ${{ inputs.test_chat }}
+          TEST_REAL: ${{ inputs.test_real }}
 
       - name: Save state
         if: always()

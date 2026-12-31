@@ -91,3 +91,41 @@ def fetch_data() -> dict:
         raise ParseError("Не вдалося прочитати пости каналу")
     today = datetime.now(timezone.utc).astimezone(KYIV).date().isoformat()
     return build_data(posts, _get, today)
+
+
+def _queues_in_text(text: str) -> dict:
+    """{черга: год} з рядків «Черга 5.1 · 19.5 год (-0.5 год)»."""
+    return {m.group(1): float(m.group(2)) for m in re.finditer(r"Черга\s+(\d\.\d)\s*·\s*([\d.]+)\s*год", text)}
+
+
+def last_change(posts: list, get_photo) -> dict:
+    """Остання реальна зміна: найновіший пост-«Оновлено» і попередній пост на той самий день.
+    Повертає {'date','update','prev_on','new_on','post','text_ok','listed'}; зміни з картинок звіряються з текстом поста."""
+    cand = [p for p in posts if p["photo"] and _day_of(p)]
+    upd = [p for p in cand if p["text"].lstrip().lower().startswith("оновлено")]
+    if not upd:
+        raise ParseError("У каналі немає постів-оновлень")
+    new_p = max(upd, key=lambda p: p["id"])
+    day = _day_of(new_p)
+    older = [p for p in cand if _day_of(p) == day and p["id"] < new_p["id"]]
+    if not older:
+        raise ParseError("Немає попереднього поста на цей день для порівняння")
+    prev_p = max(older, key=lambda p: p["id"])
+    on = {}
+    for key, p in (("prev", prev_p), ("new", new_p)):
+        off = parse_grid(get_photo(p["photo"]))
+        want, got = _total_of(p), total_hours(off)
+        if want is None or abs(want - got) > 0.01:
+            raise ParseError(f"Пост {p['id']}: сума з картинки {got} год ≠ у тексті {want} год")
+        on[key] = {g: invert(off[g]) for g in GROUPS}
+    # звірка: які черги змінились за картинками і які названо в тексті нового поста
+    changed = {g for g in GROUPS if on["prev"][g] != on["new"][g]}
+    listed = set(_queues_in_text(new_p["text"]))
+    return {"date": day, "update": new_p["time"].astimezone(KYIV).strftime("%d.%m.%Y %H:%M"),
+            "prev_on": on["prev"], "new_on": on["new"], "post": new_p["id"], "prev_post": prev_p["id"],
+            "changed": sorted(changed), "listed": sorted(listed), "match": changed == listed}
+
+
+def fetch_last_change() -> dict:
+    page = _get(f"https://t.me/s/{CHANNEL}").decode("utf-8", "replace")
+    return last_change(parse_posts(page), _get)

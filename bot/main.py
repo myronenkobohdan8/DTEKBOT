@@ -197,6 +197,25 @@ def run_test(token: str, chat: str, fixture=None) -> int:
     return 0
 
 
+def run_test_real(token: str, chat: str) -> int:
+    """Тест: публікує в ІНШИЙ чат останню РЕАЛЬНУ зміну графіка з каналу-джерела (стан не змінюється)."""
+    from .render import render_many
+    from .overview import render_overviews
+    from .tgsource import fetch_last_change
+    r = fetch_last_change()
+    print(f"Остання зміна: пост {r['post']} (попередній {r['prev_post']}), день {r['date']}, оновлено {r['update']}")
+    print(f"Змінені черги за картинками: {r['changed']}; названі в тексті поста: {r['listed']}; збігається: {r['match']}")
+    changes = diff_groups(r["prev_on"], r["new_on"])
+    off = {g: invert(iv) for g, iv in r["new_on"].items()}
+    jobs = [(r["date"], r["update"], off, changes)]
+    card, ov = render_many(jobs)[0], render_overviews(jobs)[0]
+    note = "" if r["match"] else "\n⚠️ Змінені черги не збіглися з текстом поста-джерела!"
+    caption = f"🧪 <i>ТЕСТ — реальна зміна з каналу, пост {r['post']}</i>{note}\n" + build_caption(r["date"], r["update"], off, changes)
+    mid = publish(token, chat, [card, ov], caption)
+    print(f"Тестовий пост із реальною зміною надіслано, message {mid}")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--test-chat", help="надіслати 2 тестові пости в цей чат/канал (стан не змінюється)")
@@ -221,6 +240,8 @@ def main(argv=None) -> int:
             test_chat = "@" + test_chat
         print(f"Тестовий чат: {test_chat}")
         try:
+            if os.environ.get("TEST_REAL", "").lower() == "true":
+                return run_test_real(token, test_chat)
             return run_test(token, test_chat, args.fixture)
         except tg.TelegramError as e:
             print(f"Telegram відхилив запит: {e}. Перевірте, що бот доданий адміном у {test_chat} "
