@@ -20,14 +20,19 @@ def _is_off(px) -> bool:
         return True
     bright = (r + g + b) / 3
     spread = max(r, g, b) - min(r, g, b)
-    return bright < 232 and spread < 24      # сірий; білий, зелена заливка, жовтий — «світло є»
+    if bright >= 232:
+        return False                                 # білий / світла заливка — «світло є»
+    if spread < 24:
+        return True                                  # сірий
+    # сірий із рожевим відтінком (заливка клітинки «додано»): без жовтого (низький b) і без зеленого (g > r)
+    return b > 140 and (g - r) < 8 and (r - b) < 45
 
 
 def _patch(img, x, y, k=3):
     vals = [img.getpixel((min(img.width - 1, max(0, int(x) + dx)), min(img.height - 1, max(0, int(y) + dy))))
             for dx in range(-k, k + 1) for dy in range(-k, k + 1)]
-    n = len(vals)
-    return tuple(sum(v[i] for v in vals) // n for i in range(3))
+    # медіана по каналах: тонка рамка (червона/зелена) не псує колір клітинки
+    return tuple(sorted(v[i] for v in vals)[len(vals) // 2] for i in range(3))
 
 
 def parse_grid(data: bytes) -> dict:
