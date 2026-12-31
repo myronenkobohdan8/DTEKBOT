@@ -1,0 +1,42 @@
+name: Check Telegram source
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read public channel web preview
+        run: |
+          mkdir -p out
+          python3 - <<'PY'
+          import re, html, json, urllib.request
+          URL = "https://t.me/s/dtek_krem_alerts"
+          req = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0"})
+          page = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "replace")
+          open("out/page.html", "w", encoding="utf-8").write(page)
+          print("розмір сторінки:", len(page))
+          blocks = page.split('tgme_widget_message_wrap')[1:]
+          print("постів на сторінці:", len(blocks))
+          posts = []
+          for b in blocks:
+              pid = re.search(r'data-post="([^"]+)"', b)
+              txt = re.search(r'tgme_widget_message_text[^>]*>(.*?)</div>', b, re.S)
+              photo = re.search(r"tgme_widget_message_photo_wrap[^>]*background-image:url\('([^']+)'\)", b)
+              when = re.search(r'<time[^>]*datetime="([^"]+)"', b)
+              text = html.unescape(re.sub(r"<br\s*/?>", "\n", re.sub(r"</?(?!br)[^>]+>", "", txt.group(1)))) if txt else ""
+              posts.append({"id": pid.group(1) if pid else None, "time": when.group(1) if when else None,
+                            "photo": photo.group(1) if photo else None, "text": text})
+          json.dump(posts, open("out/posts.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          for p in posts[-3:]:
+              print("---", p["id"], p["time"], "| фото:", bool(p["photo"]))
+              print(p["text"][:700])
+          for i, p in enumerate([p for p in posts if p["photo"]][-2:]):
+              data = urllib.request.urlopen(urllib.request.Request(p["photo"], headers={"User-Agent": "Mozilla/5.0"}), timeout=30).read()
+              open(f"out/photo{i}.jpg", "wb").write(data)
+              print("фото", i, len(data), "байт", p["id"])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telegram-check
+          path: out/
