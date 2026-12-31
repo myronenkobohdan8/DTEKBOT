@@ -1,6 +1,8 @@
 name: Check Telegram source
 on:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -40,3 +42,13 @@ jobs:
         with:
           name: telegram-check
           path: out/
+      - name: Save photos to debug-photos branch
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout --orphan debug-photos
+          git rm -rf . -q || true
+          cp out/photo*.jpg out/posts.json .
+          git add photo*.jpg posts.json
+          git commit -qm "Фото каналу для перевірки"
+          git push -f origin debug-photos
