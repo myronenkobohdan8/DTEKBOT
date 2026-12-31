@@ -59,6 +59,8 @@ jobs:
           CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
           ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
           FORCE: ${{ inputs.force }}
+          # Джерело даних: telegram (канал), dtek (сайт ДТЕК) або auto (спершу ДТЕК, якщо недоступний — канал)
+          SOURCE: telegram
           TEST_CHAT: ${{ inputs.test_chat }}
 
       - name: Save state

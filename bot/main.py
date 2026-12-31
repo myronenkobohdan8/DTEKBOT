@@ -114,6 +114,24 @@ def check_access(token: str, chat: str) -> int:
     return 0 if ok else 1
 
 
+def load_data(fixture=None) -> dict:
+    """Джерело даних за змінною SOURCE: dtek (за замовчуванням), telegram (канал) або auto (спершу ДТЕК, потім канал)."""
+    if fixture:
+        return parse_fact(Path(fixture).read_text(encoding="utf-8"))
+    source = os.environ.get("SOURCE", "dtek").strip().lower()
+    if source != "telegram":
+        try:
+            from .fetch import fetch_html
+            return parse_fact(fetch_html())
+        except Exception as e:  # noqa: BLE001
+            if source != "auto":
+                raise
+            print(f"ДТЕК недоступний ({e}); беремо дані з Telegram-каналу")
+    from .tgsource import fetch_data
+    print("Джерело даних: Telegram-канал")
+    return fetch_data()
+
+
 def alert(token, admin_chat, text):
     print("ALERT:", text)
     if token and admin_chat:
@@ -150,11 +168,9 @@ def _slots_to_ivs(slots: set) -> list:
 def run_test(token: str, chat: str, fixture=None) -> int:
     """Тест: публікує в ІНШИЙ чат (не в основний канал) два пости — звичайний і «оновлення» (змодельоване).
     Стан (state.json) не змінюється."""
-    from .fetch import fetch_html
     from .render import render_many
     from .overview import render_overviews
-    html = Path(fixture).read_text(encoding="utf-8") if fixture else fetch_html()
-    data = parse_fact(html)
+    data = load_data(fixture)
     days = [d for d in sorted(data["days"]) if has_any_outage(data["days"][d])]
     if not days:
         print("Немає відключень у графіку — нічого показувати.")
@@ -218,7 +234,6 @@ def main(argv=None) -> int:
             return 1
         return check_access(token, chat)
 
-    from .fetch import fetch_html          # імпорт тут, щоб режиму --check не був потрібен Playwright
     from .render import render_many
     force = args.force or os.environ.get("FORCE", "").lower() == "true"
     if not dry and not (token and chat):
@@ -229,8 +244,7 @@ def main(argv=None) -> int:
 
     # 1. Забираємо й розбираємо дані
     try:
-        html = Path(args.fixture).read_text(encoding="utf-8") if args.fixture else fetch_html()
-        data = parse_fact(html)
+        data = load_data(args.fixture)
     except Exception as e:  # noqa: BLE001
         state["failures"] = state.get("failures", 0) + 1
         print(f"Помилка отримання даних (поспіль: {state['failures']}): {e}")
